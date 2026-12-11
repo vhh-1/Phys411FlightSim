@@ -1,5 +1,5 @@
 # PHYS 411 Flight Sim
-git a
+This is the flight simulator I wrote for my final project in PHYS 411
 It uses linear aerodynamics approximations to alleviate the heavy load of CFD
 I also *attempt* to simulate the ground for semi-realistic landing and collisions.
 
