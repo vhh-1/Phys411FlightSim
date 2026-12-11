@@ -21,9 +21,9 @@ clock = pygame.time.Clock()
 running = True
 
 # create plane
-gd_pic = pygame.image.load("a4d_gear_down.png").convert_alpha()
-gu_pic = pygame.image.load("a4d_gear_up.png").convert_alpha()
-cloud_pic= pygame.image.load("cloud3d.png").convert_alpha()
+gd_pic = pygame.image.load("img/a4d_gear_down.png").convert_alpha()
+gu_pic = pygame.image.load("img/a4d_gear_up.png").convert_alpha()
+cloud_pic= pygame.image.load("img/cloud3d.png").convert_alpha()
 plane_width, plane_height, plane_height_with_gear = (
     104 * WINDOW_SCALE,
     34 * WINDOW_SCALE,
