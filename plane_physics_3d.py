@@ -121,7 +121,7 @@ class Plane3D:
         delta_r = float(np.clip(delta_r, self.delta_r_min, self.delta_r_max))
         return delta_e, delta_a, delta_r
 
-    def derivatives(self, s, delta_e, delta_a, delta_r, thrust):
+    def derivatives(self, s, delta_e, delta_a, delta_r, thrust, brakes=False):
         u, v, w, p, q, r, x, y, h, phi, theta, psi = s
         delta_e, delta_a, delta_r = self._clamp_controls(delta_e, delta_a, delta_r)
 
@@ -175,7 +175,7 @@ class Plane3D:
             z_lift = q_bar * self.S * CZ
             normal_force = max(self.m * g + z_lift, 0.0)
             if self.gear:
-                mu_ground = 1.0 if thrust == 0 else 0.2
+                mu_ground = 1.0 if (thrust == 0 or brakes) else 0.2
             else:
                 mu_ground = 0.6
 
@@ -246,13 +246,13 @@ class Plane3D:
             phi_dot, theta_dot, psi_dot,
         ])
 
-    def update(self, delta_e, delta_a, delta_r, thrust, dt):
+    def update(self, delta_e, delta_a, delta_r, thrust, dt, brakes=False):
         delta_e, delta_a, delta_r = self._clamp_controls(delta_e, delta_a, delta_r)
 
-        k1 = self.derivatives(self.state, delta_e, delta_a, delta_r, thrust)
-        k2 = self.derivatives(self.state + 0.5 * dt * k1, delta_e, delta_a, delta_r, thrust)
-        k3 = self.derivatives(self.state + 0.5 * dt * k2, delta_e, delta_a, delta_r, thrust)
-        k4 = self.derivatives(self.state + dt * k3, delta_e, delta_a, delta_r, thrust)
+        k1 = self.derivatives(self.state, delta_e, delta_a, delta_r, thrust, brakes)
+        k2 = self.derivatives(self.state + 0.5 * dt * k1, delta_e, delta_a, delta_r, thrust, brakes)
+        k3 = self.derivatives(self.state + 0.5 * dt * k2, delta_e, delta_a, delta_r, thrust, brakes)
+        k4 = self.derivatives(self.state + dt * k3, delta_e, delta_a, delta_r, thrust, brakes)
 
         self.state = self.state + (dt / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
 
