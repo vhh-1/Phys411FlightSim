@@ -95,7 +95,7 @@ while running:
     thrust = 90 * throttle
 
     # update physics
-    bird.update(angle, thrust, dt)
+    angle = bird.update(angle, thrust, dt)
 
     # Get and Display Values
     theta_deg = np.degrees(bird.theta)

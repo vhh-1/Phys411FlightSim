@@ -150,7 +150,8 @@ class Plane:
         if self.theta >= 2*np.pi:
             self.state[5]-= 2*np.pi  
         if self.theta <= -2*np.pi:
-            self.state[5]+= 2*np.pi  
+            self.state[5]+= 2*np.pi
+        return delta_e
     def print_pos(self):
         print(f"X: {self.x:.2f}, H: {self.h:.2f}, theta: {self.theta:.2f}")
 
