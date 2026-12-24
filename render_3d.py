@@ -127,21 +127,34 @@ while running:
                 view_mode = "1st" if view_mode == "3rd" else "3rd"
 
     keys = pygame.key.get_pressed()
-    if keys[pygame.K_LEFT] or keys[pygame.K_q]:
+    # Elevator (W/S) - snaps back to 0 when released
+    if keys[pygame.K_w]:
         delta_e -= 0.01
-    if keys[pygame.K_RIGHT] or keys[pygame.K_e]:
+    elif keys[pygame.K_s]:
         delta_e += 0.01
+    else:
+        delta_e = 0.0
+
+    # Ailerons (A/D) - snaps back to 0 when released
     if keys[pygame.K_a]:
         delta_a -= 0.01
-    if keys[pygame.K_d]:
+    elif keys[pygame.K_d]:
         delta_a += 0.01
-    if keys[pygame.K_z]:
+    else:
+        delta_a = 0.0
+
+    # Rudder (Q/E) - snaps back to 0 when released
+    if keys[pygame.K_q]:
         delta_r -= 0.01
-    if keys[pygame.K_c]:
+    elif keys[pygame.K_e]:
         delta_r += 0.01
-    if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+    else:
+        delta_r = 0.0
+
+    # Throttle (Up/Down arrows) - holds position
+    if keys[pygame.K_DOWN]:
         throttle -= 2
-    if keys[pygame.K_UP] or keys[pygame.K_w]:
+    if keys[pygame.K_UP]:
         throttle += 2
 
     throttle = max(0, min(100, throttle))
