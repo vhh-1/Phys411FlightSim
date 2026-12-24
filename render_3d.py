@@ -59,17 +59,16 @@ def draw_ground_grid(screen, bird):
     ys = np.arange(gy0 - extent, gy0 + extent + grid_step, grid_step)
     color = (15, 70, 15)  # Darker grid lines for better contrast
 
-    # Runway strip along y = 0 (x from -1000 to 4000 ft, width 120 ft)
-    rwy_corners = [(-1000.0, -60.0), (4000.0, -60.0), (4000.0, 60.0), (-1000.0, 60.0)]
-    rwy_pts = [project(rx, ry) for rx, ry in rwy_corners]
-    if all(p is not None for p in rwy_pts):
-        pygame.draw.polygon(screen, (60, 60, 65), rwy_pts)
-        # Dashed centerline
-        for rx in range(-800, 3900, 200):
-            c1 = project(float(rx), 0.0)
-            c2 = project(float(rx + 100), 0.0)
-            if c1 and c2:
-                pygame.draw.line(screen, (240, 240, 240), c1, c2, 3)
+    # Runway strip along y = 0 (segmented quads so it renders even when partially behind camera)
+    for rx in range(-1000, 4000, 200):
+        seg_corners = [(float(rx), -60.0), (float(rx + 200), -60.0), (float(rx + 200), 60.0), (float(rx), 60.0)]
+        seg_pts = [project(px, py) for px, py in seg_corners]
+        if all(p is not None for p in seg_pts):
+            pygame.draw.polygon(screen, (60, 60, 65), seg_pts)
+        c1 = project(float(rx + 40), 0.0)
+        c2 = project(float(rx + 140), 0.0)
+        if c1 and c2:
+            pygame.draw.line(screen, (240, 240, 240), c1, c2, 3)
 
     for wx in xs:
         prev = None
@@ -82,19 +81,7 @@ def draw_ground_grid(screen, bird):
 
     for wy in ys:
         prev = None
-        # Runway strip along y = 0 (x from -1000 to 4000 ft, width 120 ft)
-    rwy_corners = [(-1000.0, -60.0), (4000.0, -60.0), (4000.0, 60.0), (-1000.0, 60.0)]
-    rwy_pts = [project(rx, ry) for rx, ry in rwy_corners]
-    if all(p is not None for p in rwy_pts):
-        pygame.draw.polygon(screen, (60, 60, 65), rwy_pts)
-        # Dashed centerline
-        for rx in range(-800, 3900, 200):
-            c1 = project(float(rx), 0.0)
-            c2 = project(float(rx + 100), 0.0)
-            if c1 and c2:
-                pygame.draw.line(screen, (240, 240, 240), c1, c2, 3)
-
-    for wx in xs:
+        for wx in xs:
             pt = project(wx, wy)
             if pt and prev:
                 if -500 < pt[0] < SCREEN_WIDTH + 500 and -500 < pt[1] < SCREEN_HEIGHT + 500:

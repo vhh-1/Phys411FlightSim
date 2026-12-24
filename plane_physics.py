@@ -163,19 +163,17 @@ class Plane:
         friction_z=0
         normal_x=0
         normal_z=0
-        if h<=self.gear*self.gear_height and abs(x_dot)>1e-2:
-            z_lift=q_bar * self.S * CZ
-            normal_force=max(self.m*g+z_lift,0)
+        if h <= self.gear * self.gear_height and abs(x_dot) > 1e-2:
+            z_lift = q_bar * self.S * CZ
+            normal_force = max(self.m * g + z_lift, 0.0)
             if self.gear:
-                mu_ground=.2
-                if thrust==0:mu_ground=1  
-            else: mu_ground=.6
-            friction=-(mu_ground*normal_force)*(np.sign(x_dot))
-            friction_x=friction*(np.cos(theta))
-            friction_z=friction*(np.sin(theta))
-
-            normal_x=normal_force*(np.sin(theta))
-            normal_z=normal_force*(np.cos(theta))
+                mu_ground = 1.0 if thrust == 0 else 0.2
+            else:
+                mu_ground = 0.6
+            friction = -(mu_ground * normal_force) * np.sign(x_dot)
+            friction_x = friction * np.cos(theta)
+            friction_z = friction * np.sin(theta)
+            # No discontinuous normal_x / normal_z kick during RK4 stages
             
 
         u_dot = -q * w - g * np.sin(theta) + (q_bar * self.S * CX + thrust+friction_x+normal_x) / self.m

@@ -184,10 +184,7 @@ class Plane3D:
                 friction = mu_ground * normal_force
                 friction_x = -friction * (u / ground_speed)
                 friction_y = -friction * (v / ground_speed)
-
-            normal_x = normal_force * np.sin(theta)
-            normal_y = -normal_force * np.cos(theta) * np.sin(phi)
-            normal_z = -normal_force * np.cos(theta) * np.cos(phi)
+            # No discontinuous normal_x / normal_y / normal_z kick during RK4 stages
 
         # Translational equations (ModernSimEquations.pdf, Eq. 1)
         u_dot = r * v - q * w - g * np.sin(theta) + (q_bar * self.S * CX + thrust + friction_x + normal_x) / self.m
