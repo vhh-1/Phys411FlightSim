@@ -22,7 +22,21 @@ class Plane:
         self.delta_e_min=np.radians(-25)
         self.delta_e_max=np.radians(15)
 
-        # Aerodynamic Derivatives (Nelson Table B.3, A-4D, M=0.4, Sea Level)
+        # Aerodynamic Derivatives (Nelson Table B.3, A-4D)
+        # Indexed at M = 0.4 (sea level) and M = 0.8 (35,000 ft)
+        self._mach_table = np.array([0.4, 0.8])
+        self._aero_table = {
+            "CL0": (0.28, 0.30),
+            "CD0": (0.03, 0.038),
+            "CL_alpha": (3.45, 4.0),
+            "CD_alpha": (0.30, 0.56),
+            "Cm_alpha": (-0.38, -0.41),
+            "CL_alpha_dot": (0.72, 1.12),
+            "Cm_alpha_dot": (-1.1, -1.65),
+            "Cmq": (-3.6, -4.3),
+            "CL_de": (0.36, 0.40),
+            "Cm_de": (-0.50, -0.60),
+        }
         self.CL0, self.CL_alpha, self.CL_alpha_dot, self.CL_de = 0.28, 3.45, 0.72, 0.36
         self.CD0, self.CD_alpha, self.CD_de = 0.03, 0.3, 0
         # self.CD0, self.k = 0.03, 0.054
@@ -56,6 +70,56 @@ class Plane:
     def theta(self):
         return self.state[5]
 
+    def aero_derivatives(self, mach):
+        """Linearly interpolate A-4D longitudinal derivatives (Nelson Table B.3)."""
+        m_low, m_high = self._mach_table
+        frac = float(np.clip((mach - m_low) / (m_high - m_low), 0.0, 1.0))
+        return {
+            name: lo + frac * (hi - lo)
+            for name, (lo, hi) in self._aero_table.items()
+        }
+
+    def trim(self, Vt, h, apply=False, max_iter=30, tol=1e-8):
+        """Solve f(x0, u0) = 0 for steady, level flight (ModernSimEquations Eq. 16).
+
+        Returns (alpha, delta_e, thrust). If apply=True, sets self.state to trim.
+        """
+        def residual(p):
+            alpha, delta_e, thrust = p
+            u = Vt * np.cos(alpha)
+            w = Vt * np.sin(alpha)
+            s = np.array([u, w, 0.0, self.x, h, alpha])
+            ds = self.derivatives(s, delta_e, thrust)
+            return np.array([ds[0], ds[1], ds[2]])  # u_dot, w_dot, q_dot
+
+        p = np.array([0.0, 0.0, 2000.0])  # [alpha (rad), delta_e (rad), thrust (lbf)]
+        eps = np.array([1e-6, 1e-6, 1e-1])
+        for _ in range(max_iter):
+            r = residual(p)
+            if np.linalg.norm(r) < tol:
+                break
+            J = np.zeros((3, 3))
+            for j in range(3):
+                dp = np.zeros(3)
+                dp[j] = eps[j]
+                J[:, j] = (residual(p + dp) - r) / eps[j]
+            step = np.linalg.solve(J, -r)
+            p = p + step
+            p[1] = np.clip(p[1], self.delta_e_min, self.delta_e_max)
+            p[2] = max(0.0, p[2])
+
+        alpha, delta_e, thrust = float(p[0]), float(p[1]), float(p[2])
+        if apply:
+            self.state = np.array([
+                Vt * np.cos(alpha),
+                Vt * np.sin(alpha),
+                0.0,
+                self.x,
+                h,
+                alpha,
+            ])
+        return alpha, delta_e, thrust
+
     def derivatives(self, s, delta_e, thrust):
         u, w, q, x, h, theta = s
         delta_e = max(self.delta_e_min, min(self.delta_e_max, delta_e))
@@ -65,14 +129,15 @@ class Plane:
         alpha = np.arctan2(w, u)
         rho, mach_number, q_bar = calc_atmosphere(h, Vt)
 
-        # Aero coefficients (base, before alpha_dot)
+        # Aero coefficients (linearly interpolated with Mach number)
+        ad = self.aero_derivatives(mach_number)
         q_hat = (self.c_bar * q) / (2.0 * Vt)
-        CL_base = self.CL0 + self.CL_alpha * alpha + self.CL_de * delta_e
+        CL_base = ad["CL0"] + ad["CL_alpha"] * alpha + ad["CL_de"] * delta_e
         CD = (
-            self.CD0 + (0.02 * self.gear) + self.CD_alpha * abs(alpha) + self.CD_de * delta_e
+            ad["CD0"] + (0.02 * self.gear) + ad["CD_alpha"] * abs(alpha) + self.CD_de * delta_e
         )  # linear drag doesnt work, it needs to be an even func
         # CD = self.CD0 + self.k * (CL**2)
-        Cm_base = self.Cm0 + self.Cm_alpha * alpha + self.Cmq * q_hat + self.Cm_de * delta_e
+        Cm_base = self.Cm0 + ad["Cm_alpha"] * alpha + ad["Cmq"] * q_hat + ad["Cm_de"] * delta_e
 
         # Estimate alpha_dot from base translational accelerations (ModernSimEquations Eq. 5)
         CX_base = CL_base * np.sin(alpha) - CD * np.cos(alpha)
@@ -82,8 +147,8 @@ class Plane:
         alpha_dot = (u * w_dot_base - w * u_dot_base) / (Vt**2)
         alpha_dot_hat = (self.c_bar * alpha_dot) / (2.0 * Vt)
 
-        CL = CL_base + self.CL_alpha_dot * alpha_dot_hat
-        Cm = Cm_base + self.Cm_alpha_dot * alpha_dot_hat
+        CL = CL_base + ad["CL_alpha_dot"] * alpha_dot_hat
+        Cm = Cm_base + ad["Cm_alpha_dot"] * alpha_dot_hat
 
         # Resolve Wind (L, D) into Body axes (CX, CZ)
         CX = CL * np.sin(alpha) - CD * np.cos(alpha)
