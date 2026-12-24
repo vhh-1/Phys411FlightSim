@@ -163,10 +163,36 @@ class Plane3D:
         CX = CL * np.sin(alpha) - CD * np.cos(alpha)
         CZ = -CL * np.cos(alpha) - CD * np.sin(alpha)
 
+        # Ground friction & normal force (adapted from plane_physics.py)
+        friction_x = 0.0
+        friction_y = 0.0
+        friction_z = 0.0
+        normal_x = 0.0
+        normal_y = 0.0
+        normal_z = 0.0
+        if h <= self.gear * self.gear_height:
+            ground_speed = np.sqrt(u**2 + v**2)
+            z_lift = q_bar * self.S * CZ
+            normal_force = max(self.m * g + z_lift, 0.0)
+            if self.gear:
+                mu_ground = 1.0 if thrust == 0 else 0.2
+            else:
+                mu_ground = 0.6
+
+            if ground_speed > 1e-2:
+                # Oppose horizontal body velocity (u, v) on the runway
+                friction = mu_ground * normal_force
+                friction_x = -friction * (u / ground_speed)
+                friction_y = -friction * (v / ground_speed)
+
+            normal_x = normal_force * np.sin(theta)
+            normal_y = -normal_force * np.cos(theta) * np.sin(phi)
+            normal_z = -normal_force * np.cos(theta) * np.cos(phi)
+
         # Translational equations (ModernSimEquations.pdf, Eq. 1)
-        u_dot = r * v - q * w - g * np.sin(theta) + (q_bar * self.S * CX + thrust) / self.m
-        v_dot = p * w - r * u + g * np.cos(theta) * np.sin(phi) + (q_bar * self.S * CY) / self.m
-        w_dot = q * u - p * v + g * np.cos(theta) * np.cos(phi) + (q_bar * self.S * CZ) / self.m
+        u_dot = r * v - q * w - g * np.sin(theta) + (q_bar * self.S * CX + thrust + friction_x + normal_x) / self.m
+        v_dot = p * w - r * u + g * np.cos(theta) * np.sin(phi) + (q_bar * self.S * CY + friction_y + normal_y) / self.m
+        w_dot = q * u - p * v + g * np.cos(theta) * np.cos(phi) + (q_bar * self.S * CZ + friction_z + normal_z) / self.m
 
         # Rotational equations (ModernSimEquations.pdf, Eq. 6)
         L_mom = q_bar * self.S * self.b * Cl
