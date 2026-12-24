@@ -88,7 +88,6 @@ while running:
         throttle += 2
 
     # control and calc inputs
-    angle = max(bird.delta_e_min, min(bird.delta_e_max, angle))
     if throttle > 100:
         throttle = 100
     if throttle < 0:
