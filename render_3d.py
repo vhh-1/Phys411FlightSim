@@ -54,6 +54,70 @@ def rotation_body_to_earth(phi, theta, psi):
     ])
 
 
+def draw_ground_grid(screen, bird, view_mode):
+    """Project a scrolling ground grid (h = 0) so motion and heading are clear."""
+    cx, cy = SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2
+    grid_step = 200.0
+    extent = 2000.0
+    fov = 900.0
+
+    # Snap grid origin near aircraft position
+    gx0 = np.floor(bird.x / grid_step) * grid_step
+    gy0 = np.floor(bird.y / grid_step) * grid_step
+
+    cs, ss = np.cos(-bird.psi), np.sin(-bird.psi)
+    cp, sp = np.cos(bird.phi), np.sin(bird.phi)
+    ct, st = np.cos(bird.theta), np.sin(bird.theta)
+
+    # In 3rd person, camera sits behind and slightly above the aircraft
+    cam_back = 70.0 if view_mode == "3rd" else 0.0
+    cam_up = 12.0 if view_mode == "3rd" else 0.0
+
+    def project(wx, wy):
+        dx = wx - bird.x
+        dy = wy - bird.y
+        dz = bird.h  # ground is h feet below aircraft (positive down)
+
+        # Rotate into heading-aligned frame
+        fx = dx * cs - dy * ss + cam_back
+        fy = dx * ss + dy * cs
+        fz = dz + cam_up
+
+        if view_mode == "1st":
+            # Apply pitch and roll to camera frame
+            fx2 = fx * ct - fz * st
+            fz2 = fx * st + fz * ct
+            fy2 = fy * cp + fz2 * sp
+            fz3 = -fy * sp + fz2 * cp
+            fx, fy, fz = fx2, fy2, fz3
+
+        if fx <= 10.0:
+            return None
+        return (cx + (fy / fx) * fov, cy + (fz / fx) * fov)
+
+    xs = np.arange(gx0 - extent, gx0 + extent + grid_step, grid_step)
+    ys = np.arange(gy0 - extent, gy0 + extent + grid_step, grid_step)
+    color = (50, 145, 50)
+
+    for wx in xs:
+        prev = None
+        for wy in ys:
+            pt = project(wx, wy)
+            if pt and prev:
+                if -500 < pt[0] < SCREEN_WIDTH + 500 and -500 < pt[1] < SCREEN_HEIGHT + 500:
+                    pygame.draw.line(screen, color, prev, pt, 2)
+            prev = pt
+
+    for wy in ys:
+        prev = None
+        for wx in xs:
+            pt = project(wx, wy)
+            if pt and prev:
+                if -500 < pt[0] < SCREEN_WIDTH + 500 and -500 < pt[1] < SCREEN_HEIGHT + 500:
+                    pygame.draw.line(screen, color, prev, pt, 2)
+            prev = pt
+
+
 def draw_first_person(screen, phi, theta):
     cx, cy = SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2
     pitch_px = np.degrees(theta) * 14.0
@@ -72,6 +136,7 @@ def draw_first_person(screen, phi, theta):
     p3 = (p2[0] + nx * diag, p2[1] + ny * diag)
     p4 = (p1[0] + nx * diag, p1[1] + ny * diag)
     pygame.draw.polygon(screen, "forestgreen", [p1, p2, p3, p4])
+    draw_ground_grid(screen, bird, "1st")
     pygame.draw.line(screen, (255, 255, 255), p1, p2, 3)
 
     # Fixed nose crosshair
@@ -84,8 +149,11 @@ def draw_third_person(screen, bird):
     sky_blue = max(40, min(235, int(235 - bird.h * 0.05)))
     screen.fill((20, 20, sky_blue))
 
-    # Horizon reference line
-    pygame.draw.line(screen, "forestgreen", (0, cy + 180), (SCREEN_WIDTH, cy + 180), 4)
+    # Ground fill and scrolling 3D grid
+    horizon_y = cy + 60
+    pygame.draw.rect(screen, "forestgreen", (0, horizon_y, SCREEN_WIDTH, SCREEN_HEIGHT - horizon_y))
+    draw_ground_grid(screen, bird, "3rd")
+    pygame.draw.line(screen, (255, 255, 255), (0, horizon_y), (SCREEN_WIDTH, horizon_y), 2)
 
     # Rotate body vertices into earth frame, then view from behind/above along heading
     R = rotation_body_to_earth(bird.phi, bird.theta, bird.psi)
@@ -127,11 +195,11 @@ while running:
                 view_mode = "1st" if view_mode == "3rd" else "3rd"
 
     keys = pygame.key.get_pressed()
-    # Elevator (W/S) - snaps back to 0 when released
+    # Elevator (W/S) - mirrored, snaps back to 0 when released
     if keys[pygame.K_w]:
-        delta_e -= 0.01
-    elif keys[pygame.K_s]:
         delta_e += 0.01
+    elif keys[pygame.K_s]:
+        delta_e -= 0.01
     else:
         delta_e = 0.0
 
